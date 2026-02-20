@@ -1,0 +1,82 @@
+Let's create a launcher application for android phone.
+It's intended for improving productivity.
+This is intended for those users who are finding it very difficult to keep their hands off the phone and focus on more important task.
+The launcher works based on a pre-set pomodoro timer: 25 min focus followed by 5 min break
+This is the flow:
+User opens for the first time -->
+Show a message dialogue with critical information to the user about the strictness of the app's nature, the mode switches, the case and vault, the need for the user to set permissions before using the app (show all these as slides) -->
+Ask permission to set as the default launcher ->
+Show prompt asking for modes permission -->
+if allowed, proceed to set mode permission screen -->
+Once permission given, ask for configuring DND settings -->
+take to the DND settings screen if the user allows -->
+after setting the DND configurations show the time set dialogue asking for wake time and sleep time (6am and 10 pm by default) -->
+once done, ask a confirmation dialogue -->
+once confirmed activate focus mode.
+
+If not allowed at any stage, exit the app with information message and thank you note.
+The app will set an optional alarm for the wake time.
+
+There are two modes in this app: focus mode and break mode and the app switches between these two modes.
+Focus mode is the default mode with a duration of 25 minutes.
+Break mode has a duration of 5 minutes.
+From wake-time to sleep-time: focus mode is usually followed by a break mode
+Focus mode is active in the following cases:
+ - by default, immediately after app setup
+ - immediately after wake up time.
+ - from sleep time till wake time.
+
+Focus mode appearance:
+Centrally placed, digital or analogue clock in a dark gradient backdrop.
+Apps to whitelist in focus mode:
+The dialler app - icon displayed at the bottom-centre.
+A messenger app (WhatsApp) and a navigations app like google maps) on either sides of the dialler (user arrangeable).
+
+Show a settings button at the top right corner whose functionalities include, edit the wake time, sleep time, switch between analogue and digital clocks, and switch background colour.
+Settings should only be accessible once the user completes 24 hrs after installation (that should be informed via tooltip).
+Show the pomodoro countdown at the top-left corner
+Show the Case and Vault icons vertically below the settings icon taping on which will generate a dialogue displaying the stored time in each and an action button to use that time. Tapping outside the .
+After a 25 minutes of focus mode, the app switches to break mode.
+
+Transition from focus to break:
+30 seconds before the current focus mode ends, app will display a prompt reminding the user about taking a break from focused work and asking the user whether they want to use the phone or not.
+There are three possible actions:
+1. The user can choose not to use the phone and close the prompt dialog
+2. The user can ignore the prompt and continue with their work, in which case, this prompt will fade away in 20 seconds if the user does not respond- the break time is moved in to a piggy bank and the next focus mode is started after the completion of the current one.
+3. The user choses to use the phone during the break - which tells the launcher to switch to break mode after the current focus mode.
+
+Break mode appearance:
+Normal appearance.
+All apps are available to use.
+Lock screen, if active, will behave as normal.
+
+Transition from break to focus:
+30 seconds before the end, let the edges glow in yellow to indicate that the time is almost up gradually switching to orange after 10 seconds (20 to 10 sec)
+10 seconds before the end, let the glow switch to red
+Each second puts a beep into the glow giving that heart beat effect.
+
+Cases:
+User chose not to use the phone during break - launcher stores that 5 minutes into the time Case.
+Time can be pushed into and/or retrieved from the Case in chunks of 5 minutes only, no excuses.
+Case is small and can hold maximum of 20 minutes (that's 4 breaks).
+Beyond 20 minutes, each minute is pushed to the Vault.
+Time pushed to and/or retrieved from the Vault is in chunks of 20 minutes.
+Time stored can be consumed in chunks of maximum 20 minutes.
+Out of each chunk, 5 minutes is reserved to be used as the break time before switching to the focus mode (you are not allowed to use phone for that 5 minutes) - so effectively you get to use 15 consecutive minutes at the maximum.
+
+Time retrieval from Case:
+Towards the end of each focus mode, the user is prompted to use the break mode (if they need it), if they chose yes, they are given an option depending on the time available in the Case:
+ - If the case is empty - the available break time is the current one - if the user decides to use it, they can use it and the case will remain empty
+ - if the case is not empty - the available time is 10 mins minimum (5 stored in the case and 5 belonging to the current break), if its 15 (10 in case and 5 in break) or 20 (15 in case and 5 in break) - the user can choose to use the time available to the current break or they can choose to use the time stored in the Case in addition to the break time. In which case, the maximum allowed consecutive usage is 15 minutes.
+So the extra 5 minutes has two ways to go - disappear completely and get used as time for short walking (as a break time from using phone before going into focus mode) or reclaimed by watching an ad.
+
+Time retrieval from the Vault:
+Time retrieved from the Vault is in chunks of 20 minutes. So the maximum usage limit policy applies here as well.
+Time can be retrieved from the Vault during break time by watching an ad.
+
+Pushing to Vault:
+The Case holds a full 20 minutes chunk, another break is approaching - user decides to skip using the phone and continues to work or take a walk - the existing chunk of 20 minutes gets pushed to the Vault and User earns a star for resilience. Earn experience points.
+
+Serving a consecutive 100 minutes (4 consecutive focus time - off the phone) is rewarded with a prompt asking the user to make use of the time stored in Case or take a walk (you get to use 15 min for phone and the rest 5 mins as break from everything before the next focus time).
+
+This cycle repeats till the sleep time.
