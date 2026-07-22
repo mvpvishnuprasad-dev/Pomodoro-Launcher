@@ -29,7 +29,7 @@ import com.example.pomodorolauncher.ui.break_screen.BreakScreen
 import com.example.pomodorolauncher.ui.focus.FocusScreen
 import com.example.pomodorolauncher.ui.onboarding.OnboardingScreen
 import com.example.pomodorolauncher.ui.settings.SettingsScreen
-import com.example.pomodorolauncher.ui.setup.DndSettingsScreen
+import com.example.pomodorolauncher.ui.setup.BatteryOptimizationScreen
 import com.example.pomodorolauncher.ui.setup.NotificationSettingsScreen
 import com.example.pomodorolauncher.ui.setup.TimeSettingsScreen
 import com.example.pomodorolauncher.ui.theme.PomodoroLauncherTheme
@@ -98,13 +98,13 @@ fun AppNavigation(startDestination: String, preferences: AppPreferences) {
         composable("timeSettings") {
             TimeSettingsScreen(
                 onTimeSettingsComplete = {
-                    navController.navigate("dndSettings")
+                    navController.navigate("batteryOptimization")
                 }
             )
         }
-        composable("dndSettings") {
-            DndSettingsScreen(
-                onDndSettingsComplete = {
+        composable("batteryOptimization") {
+            BatteryOptimizationScreen(
+                onComplete = {
                     navController.navigate("notificationSettings")
                 }
             )
@@ -141,7 +141,7 @@ fun AppNavigation(startDestination: String, preferences: AppPreferences) {
             BreakScreen()
         }
         composable("settings") {
-            SettingsScreen()
+            SettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
     }
     TimerStateObserver(navController = navController)

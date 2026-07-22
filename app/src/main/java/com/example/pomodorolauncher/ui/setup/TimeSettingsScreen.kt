@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -14,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -38,15 +40,17 @@ fun TimeSettingsScreen(onTimeSettingsComplete: () -> Unit) {
     val preferences = AppPreferences(context)
     val scope = rememberCoroutineScope()
 
-    val initialWakeHour by preferences.wakeHour.collectAsState(initial = 8)
+    val initialWakeHour by preferences.wakeHour.collectAsState(initial = 6)
     val initialWakeMinute by preferences.wakeMinute.collectAsState(initial = 0)
     val initialSleepHour by preferences.sleepHour.collectAsState(initial = 22)
     val initialSleepMinute by preferences.sleepMinute.collectAsState(initial = 0)
+    val initialAlarmEnabled by preferences.wakeAlarmEnabled.collectAsState(initial = false)
 
     var wakeHourText by remember(initialWakeHour) { mutableStateOf(initialWakeHour.toString()) }
     var wakeMinuteText by remember(initialWakeMinute) { mutableStateOf(String.format(Locale.getDefault(), "%02d", initialWakeMinute)) }
     var sleepHourText by remember(initialSleepHour) { mutableStateOf(initialSleepHour.toString()) }
     var sleepMinuteText by remember(initialSleepMinute) { mutableStateOf(String.format(Locale.getDefault(), "%02d", initialSleepMinute)) }
+    var alarmEnabled by remember(initialAlarmEnabled) { mutableStateOf(initialAlarmEnabled) }
 
     BackHandler { /* Prevent back navigation during setup */ }
 
@@ -60,13 +64,13 @@ fun TimeSettingsScreen(onTimeSettingsComplete: () -> Unit) {
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "Set Your Wake and Sleep Times",
+                text = "Set Your Wake & Sleep Times",
                 style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            Text("Wake Time", style = MaterialTheme.typography.titleMedium)
+            Text("Wake Time (Default 6 AM)", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = wakeHourText,
@@ -85,9 +89,23 @@ fun TimeSettingsScreen(onTimeSettingsComplete: () -> Unit) {
                 )
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(0.8f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Set Alarm for Wake Time")
+                Switch(
+                    checked = alarmEnabled,
+                    onCheckedChange = { alarmEnabled = it }
+                )
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
-            Text("Sleep Time", style = MaterialTheme.typography.titleMedium)
+            Text("Sleep Time (Default 10 PM)", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = sleepHourText,
@@ -107,19 +125,22 @@ fun TimeSettingsScreen(onTimeSettingsComplete: () -> Unit) {
             }
 
             Spacer(modifier = Modifier.height(32.dp))
-            Button(onClick = {
-                scope.launch {
-                    val wakeH = wakeHourText.toIntOrNull() ?: initialWakeHour
-                    val wakeM = wakeMinuteText.toIntOrNull() ?: initialWakeMinute
-                    val sleepH = sleepHourText.toIntOrNull() ?: initialSleepHour
-                    val sleepM = sleepMinuteText.toIntOrNull() ?: initialSleepMinute
+            Button(
+                onClick = {
+                    scope.launch {
+                        val wakeH = wakeHourText.toIntOrNull() ?: initialWakeHour
+                        val wakeM = wakeMinuteText.toIntOrNull() ?: initialWakeMinute
+                        val sleepH = sleepHourText.toIntOrNull() ?: initialSleepHour
+                        val sleepM = sleepMinuteText.toIntOrNull() ?: initialSleepMinute
 
-                    preferences.saveWakeTime(wakeH, wakeM)
-                    preferences.saveSleepTime(sleepH, sleepM)
+                        preferences.saveWakeTime(wakeH, wakeM)
+                        preferences.saveSleepTime(sleepH, sleepM)
+                        preferences.setWakeAlarmEnabled(alarmEnabled)
+                    }
+                    onTimeSettingsComplete()
                 }
-                onTimeSettingsComplete()
-            }) {
-                Text("Done")
+            ) {
+                Text("Continue")
             }
         }
     }

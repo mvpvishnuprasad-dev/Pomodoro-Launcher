@@ -7,12 +7,15 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.CountDownTimer
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.example.pomodorolauncher.MainActivity
 import com.example.pomodorolauncher.data.AppPreferences
+import com.example.pomodorolauncher.data.VaultChunk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,6 +25,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 class PomodoroTimerService : Service() {
@@ -31,10 +35,11 @@ class PomodoroTimerService : Service() {
     private lateinit var notificationManager: NotificationManager
     private var timer: CountDownTimer? = null
     private var nextAction: String? = null
+    private var toneGenerator: ToneGenerator? = null
 
-    private val FOCUS_DURATION = 25 * 60 * 1000L
-    private val DEFAULT_BREAK_DURATION = 5 * 60 * 1000L
-    private val CASE_MAX_MINUTES = 20
+    private val FOCUS_DURATION = 25 * MINUTE_MS
+    private val DEFAULT_BREAK_DURATION = 5 * MINUTE_MS
+    private val CASE_MAX_MINUTES = 25
     private var nextActionExtraMinutes: Int = 0
 
     companion object {
@@ -45,13 +50,17 @@ class PomodoroTimerService : Service() {
         const val ACTION_START = "ACTION_START"
         const val ACTION_SKIP_BREAK = "ACTION_SKIP_BREAK"
         const val ACTION_TAKE_BREAK = "ACTION_TAKE_BREAK"
+        const val ACTION_EXTEND_BREAK = "ACTION_EXTEND_BREAK"
         const val ACTION_STOP = "ACTION_STOP"
         const val EXTRA_BREAK_MINUTES = "EXTRA_BREAK_MINUTES"
+
+        const val IS_TESTING_MODE = false // Set to false for 1-minute real-world units (60,000 ms)
+        val MINUTE_MS: Long = if (IS_TESTING_MODE) 1000L else 60 * 1000L
 
         private val _timerState = MutableStateFlow<TimerState>(TimerState.Idle)
         val timerState = _timerState.asStateFlow()
 
-        private val _timerEvents = MutableSharedFlow<TimerEvent>(replay = 1)
+        private val _timerEvents = MutableSharedFlow<TimerEvent>(replay = 0, extraBufferCapacity = 2)
         val timerEvents = _timerEvents.asSharedFlow()
     }
 
@@ -60,13 +69,15 @@ class PomodoroTimerService : Service() {
         preferences = AppPreferences(applicationContext)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createNotificationChannel()
-        calculateDailyInterest()
+        try {
+            toneGenerator = ToneGenerator(AudioManager.STREAM_SYSTEM, 60)
+        } catch (_: Exception) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START_FOREGROUND, ACTION_START -> {
-                startForeground(NOTIFICATION_ID, buildNotification("Initializing..."))
+                startForeground(NOTIFICATION_ID, buildNotification("Initializing Pomodoro..."))
                 serviceScope.launch { 
                     if (preferences.isSetupDone.first()) {
                         val endTime = preferences.timerEndTime.first()
@@ -84,8 +95,15 @@ class PomodoroTimerService : Service() {
             ACTION_TAKE_BREAK -> {
                 nextAction = ACTION_TAKE_BREAK
                 nextActionExtraMinutes = intent.getIntExtra(EXTRA_BREAK_MINUTES, 0)
+                serviceScope.launch { preferences.resetConsecutiveFocus() }
             }
-            ACTION_SKIP_BREAK -> nextAction = ACTION_SKIP_BREAK
+            ACTION_SKIP_BREAK -> {
+                nextAction = ACTION_SKIP_BREAK
+            }
+            ACTION_EXTEND_BREAK -> {
+                val extraMins = intent.getIntExtra(EXTRA_BREAK_MINUTES, 0)
+                if (extraMins > 0) extendBreak(extraMins)
+            }
             ACTION_STOP -> stopSelf()
         }
         return START_STICKY
@@ -93,37 +111,25 @@ class PomodoroTimerService : Service() {
 
     private fun startFocus() {
         if (timer != null && _timerState.value is TimerState.Running && (_timerState.value as TimerState.Running).mode == "FOCUS") return
-        setDnd(true)
         startTimer(FOCUS_DURATION, "FOCUS")
         serviceScope.launch { preferences.updateState("FOCUS", System.currentTimeMillis() + FOCUS_DURATION) }
     }
 
     private fun startBreak(extraMinutes: Int = 0) {
-        setDnd(false)
-        val breakDurationMs = DEFAULT_BREAK_DURATION + (extraMinutes * 60 * 1000L)
-        
-        // Setup extended break tracking
-        val isExtended = extraMinutes > 10
+        val totalBreakDurationMs = DEFAULT_BREAK_DURATION + (extraMinutes * MINUTE_MS)
         
         timer?.cancel()
-        var isPromptEmitted = false
-        var isWalkNotified = false
-        var isAdEmitted = false
         
-        timer = object : CountDownTimer(breakDurationMs, 1000) {
+        timer = object : CountDownTimer(totalBreakDurationMs, 1000) {
             override fun onTick(millisUntilFinished: Long) {
-                _timerState.value = TimerState.Running("BREAK", millisUntilFinished, breakDurationMs)
+                _timerState.value = TimerState.Running("BREAK", millisUntilFinished, totalBreakDurationMs)
                 updateNotification(millisUntilFinished, "BREAK")
                 
-                if (isExtended) {
-                    if (!isWalkNotified && millisUntilFinished <= 5 * 60 * 1000L) {
-                        android.widget.Toast.makeText(applicationContext, "Screen-free time! Go take a walk!", android.widget.Toast.LENGTH_LONG).show()
-                        isWalkNotified = true
-                    }
-                    if (!isAdEmitted && millisUntilFinished <= 60000L) {
-                        serviceScope.launch { _timerEvents.tryEmit(TimerEvent.ShowInterestAd) }
-                        isAdEmitted = true
-                    }
+                // Audio heartbeat tick for last 10 seconds of break
+                if (millisUntilFinished <= 10000) {
+                    try {
+                        toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 80)
+                    } catch (_: Exception) {}
                 }
             }
 
@@ -132,22 +138,52 @@ class PomodoroTimerService : Service() {
             }
         }.start()
         
-        serviceScope.launch { preferences.updateState("BREAK", System.currentTimeMillis() + breakDurationMs) }
+        serviceScope.launch { preferences.updateState("BREAK", System.currentTimeMillis() + totalBreakDurationMs) }
+    }
+
+    private fun extendBreak(extraMinutes: Int) {
+        if (_timerState.value is TimerState.Running && (_timerState.value as TimerState.Running).mode == "BREAK") {
+            val currentState = _timerState.value as TimerState.Running
+            val additionalMs = extraMinutes * MINUTE_MS
+            val newTotalMs = currentState.totalTimeMs + additionalMs
+            val newTimeLeftMs = currentState.timeLeftMs + additionalMs
+
+            timer?.cancel()
+            timer = object : CountDownTimer(newTimeLeftMs, 1000) {
+                override fun onTick(millisUntilFinished: Long) {
+                    _timerState.value = TimerState.Running("BREAK", millisUntilFinished, newTotalMs)
+                    updateNotification(millisUntilFinished, "BREAK")
+                    
+                    if (millisUntilFinished <= 10000) {
+                        try {
+                            toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, 80)
+                        } catch (_: Exception) {}
+                    }
+                }
+                override fun onFinish() {
+                    handleTimerFinished("BREAK")
+                }
+            }.start()
+            
+            serviceScope.launch { preferences.updateState("BREAK", System.currentTimeMillis() + newTimeLeftMs) }
+        }
     }
 
     private fun skipBreakAndBank() {
         serviceScope.launch {
-            val currentCase = preferences.bankedTimeCase.first()
-            val newCase = currentCase + (DEFAULT_BREAK_DURATION / 60000).toInt()
+            preferences.incrementConsecutiveFocus()
+            val currentCaseMinutes = preferences.bankedTimeCase.first()
+            val newCaseMinutes = currentCaseMinutes + 5
 
-            if (newCase > CASE_MAX_MINUTES) {
-                val overflow = newCase - CASE_MAX_MINUTES
+            if (newCaseMinutes >= CASE_MAX_MINUTES) {
+                val overflow = newCaseMinutes - CASE_MAX_MINUTES
                 val currentVaultChunks = preferences.vaultChunks.first().toMutableList()
-                currentVaultChunks.add(com.example.pomodorolauncher.data.VaultChunk())
+                currentVaultChunks.add(VaultChunk())
                 preferences.updateBankedTime(overflow, currentVaultChunks)
-                android.widget.Toast.makeText(applicationContext, "20 minutes moved to Vault! You will earn 2 minutes of interest per day on this.", android.widget.Toast.LENGTH_LONG).show()
+                preferences.addResilienceReward()
+                _timerEvents.tryEmit(TimerEvent.VaultDepositEarned)
             } else {
-                preferences.updateBankedTime(newCase, preferences.vaultChunks.first())
+                preferences.updateBankedTime(newCaseMinutes, preferences.vaultChunks.first())
             }
             startFocus()
         }
@@ -164,7 +200,12 @@ class PomodoroTimerService : Service() {
                 if (!isPromptEmitted && mode == "FOCUS" && millisUntilFinished <= 30000) {
                     serviceScope.launch {
                         if (!isSleepTimeEnforced()) {
-                            _timerEvents.tryEmit(TimerEvent.ShowBreakPrompt)
+                            val consecutiveCount = preferences.consecutiveFocusCount.first() + 1
+                            if (consecutiveCount >= 4) {
+                                _timerEvents.tryEmit(TimerEvent.Show100MinCyclePrompt)
+                            } else {
+                                _timerEvents.tryEmit(TimerEvent.ShowBreakPrompt)
+                            }
                         }
                     }
                     isPromptEmitted = true
@@ -197,71 +238,24 @@ class PomodoroTimerService : Service() {
         }
     }
 
-    private suspend fun isSleepTimeEnforced(): Boolean {
+    suspend fun isSleepTimeEnforced(): Boolean {
         val sleepHour = preferences.sleepHour.first()
         val sleepMinute = preferences.sleepMinute.first()
         val wakeHour = preferences.wakeHour.first()
         val wakeMinute = preferences.wakeMinute.first()
         
-        val now = java.util.Calendar.getInstance()
-        val currentHour = now.get(java.util.Calendar.HOUR_OF_DAY)
-        val currentMinute = now.get(java.util.Calendar.MINUTE)
+        val now = Calendar.getInstance()
+        val currentHour = now.get(Calendar.HOUR_OF_DAY)
+        val currentMinute = now.get(Calendar.MINUTE)
         val currentTimeInMinutes = currentHour * 60 + currentMinute
         
         val sleepTimeInMinutes = sleepHour * 60 + sleepMinute
-        val wakeTimeEnforcedEndInMinutes = wakeHour * 60 + wakeMinute + 25
+        val wakeTimeInMinutes = wakeHour * 60 + wakeMinute
         
-        return if (sleepTimeInMinutes > wakeTimeEnforcedEndInMinutes) {
-            currentTimeInMinutes >= sleepTimeInMinutes || currentTimeInMinutes < wakeTimeEnforcedEndInMinutes
+        return if (sleepTimeInMinutes > wakeTimeInMinutes) {
+            currentTimeInMinutes >= sleepTimeInMinutes || currentTimeInMinutes < wakeTimeInMinutes
         } else {
-            currentTimeInMinutes in sleepTimeInMinutes until wakeTimeEnforcedEndInMinutes
-        }
-    }
-
-    private fun calculateDailyInterest() {
-        serviceScope.launch {
-            val chunks = preferences.vaultChunks.first().toMutableList()
-            var totalInterestGained = 0
-            var chunksUpdated = false
-            
-            val now = System.currentTimeMillis()
-            val MS_IN_24H = 24 * 60 * 60 * 1000L
-            
-            for (i in chunks.indices) {
-                val chunk = chunks[i]
-                val timeAlive = now - chunk.addedAt
-                
-                val totalDaysAlive = timeAlive / MS_IN_24H
-                val daysAlreadyCalculated = (chunk.lastInterestCalculatedAt - chunk.addedAt) / MS_IN_24H
-                
-                val newDaysToAward = totalDaysAlive - daysAlreadyCalculated
-                if (newDaysToAward > 0) {
-                    totalInterestGained += (newDaysToAward * 2).toInt()
-                    chunks[i] = chunk.copy(lastInterestCalculatedAt = chunk.addedAt + (totalDaysAlive * MS_IN_24H))
-                    chunksUpdated = true
-                }
-            }
-            
-            if (chunksUpdated) {
-                val currentCase = preferences.bankedTimeCase.first()
-                preferences.updateBankedTime(currentCase, chunks)
-            }
-            
-            if (totalInterestGained > 0) {
-                val currentInterest = preferences.interestMinutes.first()
-                preferences.updateInterest(currentInterest + totalInterestGained)
-                android.widget.Toast.makeText(applicationContext, "Vault Interest: Earned $totalInterestGained mins!", android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    private fun setDnd(enabled: Boolean) {
-        if (notificationManager.isNotificationPolicyAccessGranted) {
-            if (enabled) {
-                notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-            } else {
-                notificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-            }
+            currentTimeInMinutes in sleepTimeInMinutes until wakeTimeInMinutes
         }
     }
 
@@ -297,7 +291,9 @@ class PomodoroTimerService : Service() {
 
     override fun onDestroy() {
         timer?.cancel()
-        setDnd(false)
+        try {
+            toneGenerator?.release()
+        } catch (_: Exception) {}
         _timerState.value = TimerState.Idle
         super.onDestroy()
     }
@@ -310,5 +306,6 @@ sealed class TimerState {
 
 sealed class TimerEvent {
     object ShowBreakPrompt : TimerEvent()
-    object ShowInterestAd : TimerEvent()
+    object Show100MinCyclePrompt : TimerEvent()
+    object VaultDepositEarned : TimerEvent()
 }

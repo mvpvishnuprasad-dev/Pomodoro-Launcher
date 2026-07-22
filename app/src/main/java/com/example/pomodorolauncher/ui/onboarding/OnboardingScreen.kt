@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import kotlinx.coroutines.launch
 
 data class OnboardingSlide(val title: String, val description: String)
@@ -53,11 +56,11 @@ val onboardingSlides = listOf(
         description = "The launcher helps you stay focused by switching between a 25-minute focus mode, where only essential apps are available, and a 5-minute break mode, where you can relax and use your phone freely.\n If you want, that is..."
     ),
     OnboardingSlide(
-        title = "The Case = Your purse",
+        title = "Case = Your purse",
         description = "Reward yourself for your discipline. \n Any unused break time is saved in your Case. Allowing you to take longer breaks the next time. \n Save small & Spend later"
     ),
     OnboardingSlide(
-        title = "The Vault = Your Bank",
+        title = "Vault = Your Bank",
         description = "The Case can only hold a maximum of 20 minutes. \n Still don't wish to use it? Good for you! \n We will transfer that chunk of time to your Vault. \n For later use"
     ),
     OnboardingSlide(
@@ -70,7 +73,7 @@ val onboardingSlides = listOf(
     ),
     OnboardingSlide(
         title = "Permissions Required",
-        description = "We need a few permissions to help you focus:\n\n• Default Home App: To act as your launcher.\n• Notification Access: To clear distracting notifications during work.\n• Do Not Disturb: To silence your phone during Focus Mode.\n\nNote: We do not require the 'Draw over other apps' permission since we are your home screen!"
+        description = "We need a few permissions to help you focus:\n\n• Default Home App: To act as your launcher.\n• Notification Access: To clear distracting notifications during work.\n\nNote: We do not require the 'Draw over other apps' permission since we are your home screen!"
     )
 )
 
@@ -87,10 +90,25 @@ fun OnboardingScreen(onOnboardingComplete: () -> Unit, isReview: Boolean = false
         // The onOnboardingComplete callback will navigate to the next screen if the app is the default launcher.
     }
 
+    // Per-slide background gradient pairs
+    val slideGradients = listOf(
+        listOf(Color(0xFF1A237E), Color(0xFF000051)), // Deep blue
+        listOf(Color(0xFF4A148C), Color(0xFF12005E)), // Deep purple
+        listOf(Color(0xFF1B5E20), Color(0xFF003300)), // Deep green
+        listOf(Color(0xFF880E4F), Color(0xFF49001A)), // Burgundy
+        listOf(Color(0xFF004D40), Color(0xFF001A16)), // Deep teal
+        listOf(Color(0xFF3E2723), Color(0xFF1B0000)), // Dark brown
+        listOf(Color(0xFF263238), Color(0xFF000A12)), // Blue-grey
+        listOf(Color(0xFF1C1C1E), Color(0xFF000000)), // Near-black (permissions)
+        listOf(Color(0xFF1C1C1E), Color(0xFF000000))  // Near-black (last)
+    )
+    val currentGradient = slideGradients.getOrElse(pagerState.currentPage) { slideGradients.last() }
+
     Scaffold(containerColor = Color.Black) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Brush.verticalGradient(currentGradient))
                 .padding(it),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center

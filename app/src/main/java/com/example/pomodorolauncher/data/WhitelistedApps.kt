@@ -1,15 +1,42 @@
 package com.example.pomodorolauncher.data
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.ui.graphics.vector.ImageVector
 
-data class WhitelistedApp(val name: String, val packageName: String, val icon: ImageVector)
+data class WhitelistedApp(
+    val name: String,
+    val packageName: String,
+    val categoryIntent: String,
+    val icon: ImageVector
+)
 
 val whitelistedApps = listOf(
-    WhitelistedApp("WhatsApp", "com.whatsapp", Icons.AutoMirrored.Filled.Message),
-    WhitelistedApp("Maps", "com.google.android.apps.maps", Icons.Default.Map),
-    WhitelistedApp("Dialer", "com.google.android.dialer", Icons.Default.Call)
+    WhitelistedApp(
+        name = "Phone",
+        packageName = "action:dial",
+        categoryIntent = "android.intent.action.DIAL",
+        icon = Icons.Default.Call
+    ),
+    WhitelistedApp(
+        name = "Messaging",
+        packageName = "action:sms",
+        categoryIntent = "android.intent.category.APP_MESSAGING",
+        icon = Icons.Default.Sms
+    ),
+    WhitelistedApp(
+        name = "Browser",
+        packageName = "action:browser",
+        categoryIntent = "android.intent.category.APP_BROWSER",
+        icon = Icons.Default.Language
+    ),
+    WhitelistedApp(
+        name = "UPI / Pay",
+        packageName = "action:upi",
+        categoryIntent = "action:upi",
+        icon = Icons.Default.AccountBalanceWallet
+    )
 )

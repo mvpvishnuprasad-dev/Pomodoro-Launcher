@@ -20,10 +20,28 @@ android {
         }
     }
 
+    // Load signing credentials from keystore.properties (not committed to VCS)
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    val keystoreProps = org.jetbrains.kotlin.konan.properties.Properties()
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { keystoreProps.load(it) }
+    }
+
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProps["keyAlias"] as String? ?: ""
+            keyPassword = keystoreProps["keyPassword"] as String? ?: ""
+            storeFile = keystoreProps["storeFile"]?.let { file(it as String) }
+            storePassword = keystoreProps["storePassword"] as String? ?: ""
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

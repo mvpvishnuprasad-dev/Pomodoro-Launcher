@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle Drop Shadow under tomato -->
+    <path
+        android:fillColor="#4D000000"
+        android:pathData="M 54 94 C 74 94 90 88 90 84 C 90 80 74 74 54 74 C 34 74 18 80 18 84 C 18 88 34 94 54 94 Z" />
+
+    <!-- Pomodoro Base (Deep Red) -->
+    <path
+        android:fillColor="#c62828"
+        android:pathData="M 54 20 C 26 20 18 36 18 56 C 18 80 34 88 54 88 C 74 88 90 80 90 56 C 90 36 82 20 54 20 Z" />
+        
+    <!-- Pomodoro Highlight (Bright Red) -->
+    <path
+        android:fillColor="#e53935"
+        android:pathData="M 54 20 C 34 20 24 34 24 56 C 24 74 36 84 54 86 C 68 86 84 76 84 56 C 84 34 74 20 54 20 Z" />
+        
+    <!-- Green Stem -->
+    <path
+        android:fillColor="#2e7d32"
+        android:pathData="M 54 24 C 42 22 36 14 34 10 C 40 12 46 16 52 18 C 52 10 54 6 54 6 C 54 6 56 10 56 18 C 62 16 68 12 74 10 C 72 14 66 22 54 24 Z" />
+        
+    <!-- Inner Clock Face (White outline) -->
+    <path
+        android:strokeColor="#ffffff"
+        android:strokeWidth="3"
+        android:fillColor="#00000000"
+        android:pathData="M 54 38 A 18 18 0 1 0 54 74 A 18 18 0 1 0 54 38 Z" />
+        
+    <!-- Clock Hands (25m position) -->
+    <path
+        android:strokeColor="#ffffff"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 54 56 L 54 44 M 54 56 L 64 56" />
+
+    <!-- Clock ticks -->
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M 53 36 H 55 V 42 H 53 Z M 53 70 H 55 V 76 H 53 Z M 36 55 H 42 V 57 H 36 Z M 66 55 H 72 V 57 H 66 Z" />
+</vector>
